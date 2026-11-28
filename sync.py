@@ -38,7 +38,7 @@ FIT_BASE = {
 FIT_BONUS_WORDS = (  # +1 if the title or company mentions any of these
     r"aviation|aerospace|airline|rail|transport|mobility|autonomous|vehicle|drone|"
     r"theme park|ride|entertainment|experience|creative|design|hardware|robot|"
-    r"outdoor|ski|travel|\bai\b|machine learning|operations|strategy"
+    r"outdoor|ski|travel|\bai\b|operations|strategy"
 )
 FIT_BONUS_PLACES = r"\b(UT|CO|MT|ID|WY)\b|Salt Lake|Denver|Boulder|Bozeman|Park City|Remote"  # +1
 # A HIGH_PRIORITY_COMPANIES match adds +2. Scores are capped at 5.
@@ -62,7 +62,7 @@ LANES = [
     ("Data & analytics", r"data analyst|analytics|business intelligence|insights"),
     ("Experience & themed", r"creative|experience|guest|ride|show"),
 ]
-EXCLUDE = r"software engineer|developer|\bswe\b|phd|mba|master'?s|security engineer|firmware"
+EXCLUDE = r"machine learning|research (intern|scientist)|data scientist|software engineer|developer|\bswe\b|phd|mba|master'?s|security engineer|firmware"
 US_STATES = set(
     "AL AK AZ AR CA CO CT DE DC FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV "
     "NH NJ NM NY NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY".split()
