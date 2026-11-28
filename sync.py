@@ -22,6 +22,14 @@ LISTINGS_URL = (
     "dev/.github/scripts/listings.json"
 )
 TERM = "Summer 2027"
+
+# ---- Your rules (edit freely) -------------------------------------------------
+# Roles at these companies arrive with Priority = "High". Everything else arrives
+# with Priority blank, so it shows up in the "Inbox (new, unrated)" view for you to rate.
+HIGH_PRIORITY_COMPANIES = []
+# Roles at these companies are never added.
+SKIP_COMPANIES = []
+# -------------------------------------------------------------------------------
 MAX_NEW_PER_RUN = 25
 MAX_AGE_DAYS = 21  # only add roles posted in the last 3 weeks
 
@@ -59,7 +67,7 @@ def notion(method, path, **kw):
 
 
 def existing_rows():
-    """Map Simplify ID -> (page id, status) and collect known links."""
+    """Map Simplify ID -> (page id, status); collect known links and company+role pairs."""
     by_id, links, cursor = {}, set(), None
     while True:
         body = {"page_size": 100}
@@ -75,9 +83,21 @@ def existing_rows():
                 by_id[sid] = (page["id"], status)
             if link:
                 links.add(link.split("?")[0])
+            company = "".join(t["plain_text"] for t in props.get("Company", {}).get("rich_text", []))
+            role = "".join(t["plain_text"] for t in props.get("Role", {}).get("title", []))
+            links.add(pair_key(company, role))
         if not data.get("has_more"):
             return by_id, links
         cursor = data["next_cursor"]
+
+
+def pair_key(company, role):
+    """Company + role, normalised, so the same job from two sources isn't added twice."""
+    return "pair:" + re.sub(r"[^a-z0-9]", "", f"{company}|{role}".lower())
+
+
+def matches(company, names):
+    return any(re.search(rf"\b{re.escape(n)}\b", company, re.I) for n in names)
 
 
 def lane_for(title):
@@ -141,7 +161,10 @@ def main():
         lane = lane_for(job.get("title", ""))
         if not lane or not is_us(job.get("locations") or []):
             continue
-        if (job.get("url") or "").split("?")[0] in links:
+        company = job.get("company_name", "")
+        if matches(company, SKIP_COMPANIES):
+            continue
+        if (job.get("url") or "").split("?")[0] in links or pair_key(company, job["title"]) in links:
             continue
 
         props = {
@@ -158,6 +181,9 @@ def main():
         }
         if job.get("url"):
             props["Link"] = {"url": job["url"]}
+        if matches(company, HIGH_PRIORITY_COMPANIES):
+            props["Priority"] = {"select": {"name": "High"}}
+        links.add(pair_key(company, job["title"]))
         notion("POST", "pages", json={"parent": {"database_id": DATABASE_ID}, "properties": props})
         added += 1
 
