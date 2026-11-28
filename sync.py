@@ -29,6 +29,19 @@ TERM = "Summer 2027"
 HIGH_PRIORITY_COMPANIES = []
 # Roles at these companies are never added.
 SKIP_COMPANIES = []
+
+# Fit score (1-5) rules. Each role starts from its lane's base score, then gets bonuses.
+FIT_BASE = {
+    "Product (PM)": 3, "Hardware / EPM": 3, "Experience & themed": 3,
+    "BizOps & strategy": 3, "Data & analytics": 2,
+}
+FIT_BONUS_WORDS = (  # +1 if the title or company mentions any of these
+    r"aviation|aerospace|airline|rail|transport|mobility|autonomous|vehicle|drone|"
+    r"theme park|ride|entertainment|experience|creative|design|hardware|robot|"
+    r"outdoor|ski|travel|\bai\b|machine learning|operations|strategy"
+)
+FIT_BONUS_PLACES = r"\b(UT|CO|MT|ID|WY)\b|Salt Lake|Denver|Boulder|Bozeman|Park City|Remote"  # +1
+# A HIGH_PRIORITY_COMPANIES match adds +2. Scores are capped at 5.
 # -------------------------------------------------------------------------------
 MAX_NEW_PER_RUN = 25
 MAX_AGE_DAYS = 21  # only add roles posted in the last 3 weeks
@@ -80,7 +93,7 @@ def existing_rows():
             status = (props.get("Status", {}).get("status") or {}).get("name")
             link = props.get("Link", {}).get("url")
             if sid:
-                by_id[sid] = (page["id"], status)
+                by_id[sid] = (page["id"], status, props.get("Fit", {}).get("number"))
             if link:
                 links.add(link.split("?")[0])
             company = "".join(t["plain_text"] for t in props.get("Company", {}).get("rich_text", []))
@@ -108,6 +121,19 @@ def lane_for(title):
         if re.search(pattern, t):
             return lane
     return None
+
+
+def fit_score(job, lane):
+    title, company = job.get("title", ""), job.get("company_name", "")
+    places = ", ".join(job.get("locations") or [])
+    score = FIT_BASE.get(lane, 2)
+    if re.search(FIT_BONUS_WORDS, f"{title} {company}", re.I):
+        score += 1
+    if re.search(FIT_BONUS_PLACES, places, re.I):
+        score += 1
+    if matches(company, HIGH_PRIORITY_COMPANIES):
+        score += 2
+    return max(1, min(5, score))
 
 
 def is_us(locations):
@@ -145,8 +171,10 @@ def main():
 
         # Keep rows we added before in sync with Simplify's open/closed flag.
         if sid in by_id:
-            page_id, status = by_id[sid]
+            page_id, status, fit = by_id[sid]
             props = {"Still open": {"checkbox": bool(job.get("active"))}}
+            if fit is None and lane_for(job.get("title", "")):
+                props["Fit"] = {"number": fit_score(job, lane_for(job["title"]))}
             if not job.get("active") and status in ("To research", "Ready to apply"):
                 props["Status"] = {"status": {"name": "Closed"}}
                 closed += 1
@@ -178,6 +206,7 @@ def main():
             "Location": text(", ".join(job.get("locations") or [])),
             "Simplify ID": text(sid),
             "Still open": {"checkbox": True},
+            "Fit": {"number": fit_score(job, lane)},
         }
         if job.get("url"):
             props["Link"] = {"url": job["url"]}
