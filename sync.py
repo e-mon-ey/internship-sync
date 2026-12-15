@@ -26,7 +26,9 @@ TERM = "Summer 2027"
 # ---- Your rules (edit freely) -------------------------------------------------
 # Roles at these companies arrive with Priority = "High". Everything else arrives
 # with Priority blank, so it shows up in the "Inbox (new, unrated)" view for you to rate.
-HIGH_PRIORITY_COMPANIES = []
+HIGH_PRIORITY_COMPANIES = [
+    c.strip() for c in os.environ.get("PRIORITY_COMPANIES", "").split(",") if c.strip()
+]  # comma-separated list, kept in the PRIORITY_COMPANIES GitHub secret
 # Roles at these companies are never added.
 SKIP_COMPANIES = []
 
